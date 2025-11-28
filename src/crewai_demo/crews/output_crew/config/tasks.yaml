@@ -1,13 +1,13 @@
 create_trello_cards:
   description: >
-    Create Trello cards for the top prioritized features. You MUST call the 
-    trello_create_card tool MULTIPLE TIMES - once for EACH feature.
+    Generate a structured list of Trello cards for ALL prioritized features.
+    The actual card creation will be handled automatically after you output 
+    the complete list.
     
-    IMPORTANT: Do NOT stop after creating just one card. You must iterate 
-    through the entire list and create a separate card for each P0, P1, and 
-    top P2 feature.
+    IMPORTANT: Include ALL P0, P1, and P2 features in your output. Each card
+    in your list will be created in Trello programmatically.
     
-    For each feature, use the trello_create_card tool with:
+    For each feature, provide:
     
     1. A clear, actionable title (e.g., "Add dark mode toggle to settings")
     2. A detailed description using MARKDOWN formatting for readability:
@@ -32,35 +32,33 @@ create_trello_cards:
        - P0 items → "High Priority" list
        - P1 items → "To Do" list
        - P2/P3 items → "Backlog" list
-    4. Labels based on priority:
-       - P0 → red label
-       - P1 → orange label
-       - P2 → yellow label
-       - P3 → green label
+    4. Labels based on priority (use label colors):
+       - P0 → ["red"]
+       - P1 → ["orange"]
+       - P2 → ["yellow"]
+       - P3 → ["green"]
 
     Prioritized features to create cards for:
     {prioritized_features}
     
-    PROCESS EACH FEATURE ONE BY ONE. Create cards for ALL P0 and P1 features, 
-    and up to 3 P2 features. Only provide your final answer after ALL cards 
-    have been created.
+    OUTPUT ALL CARDS in your response. The system will create them in Trello
+    after you provide the complete structured list.
   expected_output: >
     Return a JSON object with EXACTLY this structure (use double quotes for all keys and string values):
     {
-      "cards_created": [
+      "cards": [
         {
-          "title": "Card title",
-          "list_name": "The list name (e.g. High Priority, To Do, Backlog)",
-          "labels": ["label1", "label2"],
-          "url": "URL to the card or empty string",
-          "success": true or false,
-          "error_message": "" (empty if successful)
+          "title": "Clear, actionable card title",
+          "description": "Detailed markdown description with overview, acceptance criteria, technical notes, and priority info",
+          "list_name": "High Priority" or "To Do" or "Backlog",
+          "labels": ["red"] or ["orange"] or ["yellow"] or ["green"],
+          "priority": "P0" or "P1" or "P2" or "P3"
         }
       ],
-      "total_created": number of successfully created cards,
-      "total_failed": number of failed cards (0 if all succeeded),
-      "summary": "Brief summary of what was created"
+      "summary": "Brief summary of what cards are being created"
     }
+    
+    Include a card for EVERY P0, P1, and P2 feature from the prioritized list.
   agent: task_creator
 
 send_slack_summary:

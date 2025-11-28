@@ -5,9 +5,8 @@ from crewai import Agent, Crew, Process, Task
 from crewai.agents.agent_builder.base_agent import BaseAgent
 from crewai.project import CrewBase, agent, crew, task
 
-from crewai_demo.models import SlackNotificationOutput, TrelloCardsOutput
+from crewai_demo.models import SlackNotificationOutput, TrelloCardsToCreateOutput
 from crewai_demo.tools.slack_tool import SlackNotifyTool
-from crewai_demo.tools.trello_tool import TrelloCreateCardTool
 
 # Default LLM - can be overridden via CREWAI_LLM environment variable
 DEFAULT_LLM = os.getenv("CREWAI_LLM", "gpt-4o-mini")
@@ -15,7 +14,11 @@ DEFAULT_LLM = os.getenv("CREWAI_LLM", "gpt-4o-mini")
 
 @CrewBase
 class OutputCrew:
-    """Crew that creates Trello cards and sends Slack notifications."""
+    """Crew that generates Trello card definitions and sends Slack notifications.
+    
+    Note: The actual Trello card creation is handled by the flow after this crew
+    outputs the structured list of cards to create.
+    """
 
     agents: list[BaseAgent]
     tasks: list[Task]
@@ -28,9 +31,8 @@ class OutputCrew:
         return Agent(
             config=self.agents_config["task_creator"],  # type: ignore[index]
             llm=DEFAULT_LLM,
-            tools=[TrelloCreateCardTool()],
+            tools=[],  # No tools - agent outputs structured card definitions
             verbose=True,
-            max_iter=15,  # Allow more iterations to create multiple cards
         )
 
     @agent
@@ -47,7 +49,7 @@ class OutputCrew:
     def create_trello_cards(self) -> Task:
         return Task(
             config=self.tasks_config["create_trello_cards"],  # type: ignore[index]
-            output_pydantic=TrelloCardsOutput,
+            output_pydantic=TrelloCardsToCreateOutput,
         )
 
     @task

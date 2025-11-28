@@ -1,11 +1,16 @@
-"""Trello integration tool for creating cards."""
+"""Trello integration tool and utilities for creating cards."""
+from __future__ import annotations
+
 import os
-from typing import Optional, Type
+from typing import TYPE_CHECKING, Optional, Type
 
 import requests
 from pydantic import BaseModel, Field
 
 from crewai.tools import BaseTool
+
+if TYPE_CHECKING:
+    from crewai_demo.models import TrelloCardCreated, TrelloCardsOutput, TrelloCardsToCreateOutput
 
 
 class TrelloCreateCardInput(BaseModel):
@@ -172,4 +177,181 @@ class TrelloListCardsTool(BaseTool):
                 return f"❌ Failed to list cards: {response.status_code}"
         except requests.RequestException as e:
             return f"❌ Error: {str(e)}"
+
+
+# ============================================================================
+# Utility Functions (for programmatic card creation)
+# ============================================================================
+
+def create_trello_cards_batch(cards_to_create: "TrelloCardsToCreateOutput") -> "TrelloCardsOutput":
+    """
+    Create multiple Trello cards programmatically from agent output.
+    
+    This function is called AFTER the agent has generated the structured list
+    of cards to create, ensuring all cards are created reliably.
+    
+    Args:
+        cards_to_create: Structured output from agent with list of cards
+        
+    Returns:
+        TrelloCardsOutput with results of card creation
+    """
+    # Import here to avoid circular imports
+    from crewai_demo.models import TrelloCardCreated, TrelloCardsOutput
+    
+    api_key = os.getenv("TRELLO_API_KEY")
+    token = os.getenv("TRELLO_TOKEN")
+    board_id = os.getenv("TRELLO_BOARD_ID")
+    
+    created_cards: list[TrelloCardCreated] = []
+    total_success = 0
+    total_failed = 0
+    
+    # Check if Trello is configured
+    trello_configured = all([api_key, token, board_id])
+    
+    print(f"\n📋 Creating {len(cards_to_create.cards)} Trello cards...")
+    
+    for i, card in enumerate(cards_to_create.cards, 1):
+        print(f"   [{i}/{len(cards_to_create.cards)}] Creating: {card.title}")
+        
+        if not trello_configured:
+            # Simulate success when Trello is not configured
+            created_cards.append(TrelloCardCreated(
+                title=card.title,
+                list_name=card.list_name,
+                labels=card.labels,
+                url="",
+                success=True,
+                error_message="(Trello not configured - simulated)"
+            ))
+            total_success += 1
+            print(f"       ⚠️  Simulated (Trello not configured)")
+            continue
+        
+        # Get list ID
+        list_id = _get_list_id_for_batch(board_id, card.list_name, api_key, token)
+        if not list_id:
+            created_cards.append(TrelloCardCreated(
+                title=card.title,
+                list_name=card.list_name,
+                labels=card.labels,
+                url="",
+                success=False,
+                error_message=f"List '{card.list_name}' not found"
+            ))
+            total_failed += 1
+            print(f"       ❌ Failed: List not found")
+            continue
+        
+        # Prepare card data
+        url = "https://api.trello.com/1/cards"
+        params = {
+            "key": api_key,
+            "token": token,
+            "idList": list_id,
+            "name": card.title,
+            "desc": card.description,
+        }
+        
+        # Add labels if specified
+        if card.labels:
+            label_ids = _get_label_ids_for_batch(board_id, card.labels, api_key, token)
+            if label_ids:
+                params["idLabels"] = ",".join(label_ids)
+        
+        try:
+            response = requests.post(url, params=params, timeout=10)
+            
+            if response.status_code == 200:
+                card_data = response.json()
+                created_cards.append(TrelloCardCreated(
+                    title=card.title,
+                    list_name=card.list_name,
+                    labels=card.labels,
+                    url=card_data.get("shortUrl", ""),
+                    success=True,
+                    error_message=""
+                ))
+                total_success += 1
+                print(f"       ✅ Created: {card_data.get('shortUrl', 'URL not available')}")
+            else:
+                created_cards.append(TrelloCardCreated(
+                    title=card.title,
+                    list_name=card.list_name,
+                    labels=card.labels,
+                    url="",
+                    success=False,
+                    error_message=f"API error: {response.status_code}"
+                ))
+                total_failed += 1
+                print(f"       ❌ Failed: {response.status_code}")
+                
+        except requests.RequestException as e:
+            created_cards.append(TrelloCardCreated(
+                title=card.title,
+                list_name=card.list_name,
+                labels=card.labels,
+                url="",
+                success=False,
+                error_message=str(e)
+            ))
+            total_failed += 1
+            print(f"       ❌ Error: {str(e)}")
+    
+    # Build summary
+    if trello_configured:
+        summary = f"Created {total_success} cards successfully"
+        if total_failed > 0:
+            summary += f", {total_failed} failed"
+    else:
+        summary = f"Simulated creation of {total_success} cards (Trello not configured)"
+    
+    print(f"\n📋 Trello Summary: {summary}")
+    
+    return TrelloCardsOutput(
+        cards_created=created_cards,
+        total_created=total_success,
+        total_failed=total_failed,
+        summary=summary
+    )
+
+
+def _get_list_id_for_batch(board_id: str, list_name: str, api_key: str, token: str) -> Optional[str]:
+    """Get the list ID by name from a board (utility version)."""
+    url = f"https://api.trello.com/1/boards/{board_id}/lists"
+    params = {"key": api_key, "token": token}
+    
+    try:
+        response = requests.get(url, params=params, timeout=10)
+        if response.status_code == 200:
+            lists = response.json()
+            for lst in lists:
+                if lst["name"].lower() == list_name.lower():
+                    return lst["id"]
+            # If list not found, return first list
+            if lists:
+                return lists[0]["id"]
+    except requests.RequestException:
+        pass
+    return None
+
+
+def _get_label_ids_for_batch(board_id: str, label_colors: list[str], api_key: str, token: str) -> list[str]:
+    """Get label IDs by color from a board (utility version)."""
+    url = f"https://api.trello.com/1/boards/{board_id}/labels"
+    params = {"key": api_key, "token": token}
+    label_ids = []
+    
+    try:
+        response = requests.get(url, params=params, timeout=10)
+        if response.status_code == 200:
+            labels = response.json()
+            colors_lower = [c.lower() for c in label_colors]
+            for label in labels:
+                if label["color"] in colors_lower:
+                    label_ids.append(label["id"])
+    except requests.RequestException:
+        pass
+    return label_ids
 

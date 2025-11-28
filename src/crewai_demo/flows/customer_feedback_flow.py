@@ -37,8 +37,10 @@ from crewai_demo.models import (
     PrioritizationOutput,
     SlackNotificationOutput,
     TrelloCardsOutput,
+    TrelloCardsToCreateOutput,
 )
 from crewai_demo.tools.slack_tool import SlackNotifyTool
+from crewai_demo.tools.trello_tool import create_trello_cards_batch
 
 
 class CustomerFeedbackState(BaseModel):
@@ -66,6 +68,7 @@ class CustomerFeedbackState(BaseModel):
     prioritized_features_json: str = ""  # JSON serialized for passing to next crew
     
     # After output crew (structured output)
+    trello_cards_to_create: Optional[TrelloCardsToCreateOutput] = None
     trello_cards: Optional[TrelloCardsOutput] = None
     slack_notification: Optional[SlackNotificationOutput] = None
     
@@ -412,42 +415,167 @@ _Standard prioritization will continue in parallel._"""
             print("\n✅ Prioritization complete!")
 
     # =========================================================================
-    # STAGE 7: Create Outputs
+    # STAGE 7: Generate Card Definitions
     # =========================================================================
 
     @listen(prioritize_features)
-    def create_outputs(self):
-        """Run the Output Crew to create Trello cards and send Slack notifications."""
+    def generate_card_definitions(self):
+        """Generate Trello card definitions from prioritized features."""
         print("\n" + "="*60)
-        print("📤 CREW 3: OUTPUT GENERATION")
+        print("📝 GENERATING TRELLO CARD DEFINITIONS")
         print("="*60)
-        print("Agents: Task Creator, Team Communicator")
-        print("Tasks: Create Trello cards, Send Slack summary")
-        print("Tools: TrelloCreateCardTool, SlackNotifyTool")
+        print("Agent: Backlog Task Creator")
+        print("Task: Transform prioritized features into card definitions")
         print("-"*60)
         
-        result = (
-            OutputCrew()
-            .crew()
-            .kickoff(inputs={
-                "prioritized_features": self.state.prioritized_features_json,
-                "feedback_count": self.state.feedback_count,
-            })
+        from crewai import Crew, Process
+        from crewai_demo.crews.output_crew import OutputCrew as OutputCrewClass
+        
+        # Create a crew with just the card definition task
+        crew_instance = OutputCrewClass()
+        task_creator_agent = crew_instance.task_creator()
+        card_task = crew_instance.create_trello_cards()
+        
+        card_crew = Crew(
+            agents=[task_creator_agent],
+            tasks=[card_task],
+            process=Process.sequential,
+            verbose=True,
         )
         
-        # Store structured output if available
+        result = card_crew.kickoff(inputs={
+            "prioritized_features": self.state.prioritized_features_json,
+            "feedback_count": self.state.feedback_count,
+        })
+        
         if result.pydantic:
-            self.state.slack_notification = result.pydantic
-            print(f"\n✅ Output generation complete!")
-            print(f"   Slack notification: {'sent' if result.pydantic.message_sent else 'failed'}")
+            self.state.trello_cards_to_create = result.pydantic
+            print(f"\n✅ Card definitions generated: {len(result.pydantic.cards)} cards")
         else:
-            print("\n✅ Output generation complete!")
+            print("\n⚠️ Could not parse card definitions")
 
     # =========================================================================
-    # STAGE 8: Final Summary
+    # STAGE 8: Create Trello Cards
     # =========================================================================
 
-    @listen(create_outputs)
+    @listen(generate_card_definitions)
+    def create_trello_cards_step(self):
+        """Create all Trello cards programmatically from the generated definitions."""
+        print("\n" + "="*60)
+        print("📋 CREATING TRELLO CARDS")
+        print("="*60)
+        
+        if not self.state.trello_cards_to_create:
+            print("⚠️  No card definitions found - skipping Trello creation")
+            return
+        
+        # Use the batch creation utility to create all cards
+        self.state.trello_cards = create_trello_cards_batch(self.state.trello_cards_to_create)
+        
+        print(f"\n✅ Trello card creation complete!")
+        print(f"   Created: {self.state.trello_cards.total_created}")
+        if self.state.trello_cards.total_failed > 0:
+            print(f"   Failed: {self.state.trello_cards.total_failed}")
+
+    # =========================================================================
+    # STAGE 9: Send Slack Notification
+    # =========================================================================
+
+    @listen(create_trello_cards_step)
+    def send_slack_notification(self):
+        """Send Slack summary after Trello cards have been created."""
+        print("\n" + "="*60)
+        print("💬 SENDING SLACK NOTIFICATION")
+        print("="*60)
+        print("Agent: Team Communication Specialist")
+        print("Task: Send summary with actual Trello card results")
+        print("-"*60)
+        
+        from crewai import Crew, Process, Task
+        from crewai_demo.crews.output_crew import OutputCrew as OutputCrewClass
+        
+        # Build context with actual Trello results
+        trello_summary = "No cards created"
+        if self.state.trello_cards:
+            trello_summary = f"{self.state.trello_cards.total_created} cards created successfully"
+            if self.state.trello_cards.total_failed > 0:
+                trello_summary += f", {self.state.trello_cards.total_failed} failed"
+        
+        # Reuse the team_communicator agent from OutputCrew
+        crew_instance = OutputCrewClass()
+        communicator = crew_instance.team_communicator()
+        
+        # Build top features summary for the agent
+        top_features_text = ""
+        if self.state.prioritized_features:
+            for i, feature in enumerate(self.state.prioritized_features.prioritized_features[:3], 1):
+                top_features_text += f"   {i}. {feature.name} ({feature.priority_tier}) - {feature.description[:100]}\n"
+        
+        quick_wins_text = ', '.join(self.state.prioritized_features.quick_wins) if self.state.prioritized_features and self.state.prioritized_features.quick_wins else 'None identified'
+        
+        slack_task = Task(
+            description=f"""Send ONE summary message to Slack using the slack_notify tool.
+            
+IMPORTANT: Call the slack_notify tool exactly ONCE with the complete message. After you receive 
+confirmation that the message was sent, your task is COMPLETE.
+
+Create a HUMAN-READABLE message (NOT JSON) with these details:
+• Feedback entries analyzed: {self.state.feedback_count}
+• Features prioritized: {len(self.state.prioritized_features.prioritized_features) if self.state.prioritized_features else 0}
+• Trello results: {trello_summary}
+• Quick wins: {quick_wins_text}
+
+Top 3 priority features:
+{top_features_text if top_features_text else '   No features prioritized'}
+
+FORMAT THE MESSAGE USING SLACK MARKDOWN:
+- Use *bold text* for headings (e.g., *📊 Customer Feedback Analysis Complete* 🎉)
+- Use bullet points (• or -) for listing items  
+- Use _italic_ for less important notes
+- Add a call to action like "_Check the Trello board for details!_"
+
+DO NOT include any JSON in the message. Write a clean, readable summary for the team.
+""",
+            expected_output="""A JSON object with this structure:
+{
+  "message_sent": true or false,
+  "message_preview": "Brief preview of the message sent",
+  "error_message": "" 
+}""",
+            agent=communicator,
+            output_pydantic=SlackNotificationOutput,
+        )
+        
+        slack_crew = Crew(
+            agents=[communicator],
+            tasks=[slack_task],
+            process=Process.sequential,
+            verbose=True,
+        )
+        
+        try:
+            result = slack_crew.kickoff()
+            
+            if result.pydantic:
+                self.state.slack_notification = result.pydantic
+                print(f"\n✅ Slack notification: {'sent' if result.pydantic.message_sent else 'failed'}")
+            else:
+                print("\n✅ Slack notification task complete")
+                
+        except Exception as e:
+            print(f"\n⚠️ Slack notification failed: {e}")
+            # Don't fail the flow if Slack fails
+            self.state.slack_notification = SlackNotificationOutput(
+                message_sent=False,
+                message_preview="",
+                error_message=str(e)
+            )
+
+    # =========================================================================
+    # STAGE 10: Final Summary
+    # =========================================================================
+
+    @listen(send_slack_notification)
     def summarize_results(self):
         """Print a final summary of the flow execution."""
         print("\n" + "="*60)
@@ -490,7 +618,7 @@ Summary:
      Quick wins identified: {quick_wins}
   
   📤 Outputs:
-     📋 Trello: Cards created for high-priority items
+     📋 Trello: {self.state.trello_cards.total_created if self.state.trello_cards else 0} cards created
      💬 Slack: Team notified with summary
 
 The AI crew has transformed raw customer feedback into:

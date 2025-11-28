@@ -95,8 +95,29 @@ class PrioritizationOutput(BaseModel):
 # Output Crew Output Models
 # ============================================================================
 
+class TrelloCardToCreate(BaseModel):
+    """A Trello card to be created (agent output before creation)."""
+    title: str = Field(description="Clear, actionable card title")
+    description: str = Field(description="Detailed card description with Markdown formatting")
+    list_name: str = Field(
+        default="To Do",
+        description="Target list: 'High Priority', 'To Do', or 'Backlog'"
+    )
+    labels: list[str] = Field(
+        default_factory=list,
+        description="Label colors to apply: red, orange, yellow, green, blue, purple"
+    )
+    priority: str = Field(default="P2", description="Priority tier: P0, P1, P2, or P3")
+
+
+class TrelloCardsToCreateOutput(BaseModel):
+    """Complete output from agent with cards to be created."""
+    cards: list[TrelloCardToCreate] = Field(description="List of cards to create")
+    summary: str = Field(description="Brief summary of what cards are being created")
+
+
 class TrelloCardCreated(BaseModel):
-    """Information about a created Trello card."""
+    """Information about a created Trello card (after creation)."""
     title: str = Field(description="Card title")
     list_name: str = Field(description="List the card was added to")
     labels: list[str] = Field(default_factory=list, description="Labels applied")
