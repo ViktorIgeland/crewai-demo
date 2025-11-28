@@ -45,11 +45,22 @@ create_trello_cards:
     and up to 3 P2 features. Only provide your final answer after ALL cards 
     have been created.
   expected_output: >
-    A summary of all Trello cards created, including:
-    - Total count of cards created
-    - List of ALL cards created with their titles and lists
-    - Links to the created cards (if available)
-    - Any cards that could not be created and why
+    Return a JSON object with EXACTLY this structure (use double quotes for all keys and string values):
+    {
+      "cards_created": [
+        {
+          "title": "Card title",
+          "list_name": "The list name (e.g. High Priority, To Do, Backlog)",
+          "labels": ["label1", "label2"],
+          "url": "URL to the card or empty string",
+          "success": true or false,
+          "error_message": "" (empty if successful)
+        }
+      ],
+      "total_created": number of successfully created cards,
+      "total_failed": number of failed cards (0 if all succeeded),
+      "summary": "Brief summary of what was created"
+    }
   agent: task_creator
 
 send_slack_summary:
@@ -70,15 +81,43 @@ send_slack_summary:
     6. Any quick wins identified
     7. Call to action for the team
     
-    Make the message engaging and easy to scan with emojis and formatting.
+    FORMAT THE MESSAGE USING SLACK MARKDOWN for better readability:
+    - Use *bold text* for headings and important labels (e.g., *📊 Feature Analysis Complete*)
+    - Use bullet points (• or -) for listing items
+    - Use line breaks to separate sections clearly
+    
+    Example format:
+    ```
+    *📊 Customer Feedback Analysis Complete* 🎉
+    
+    *Summary:*
+    • Feedback analyzed: X entries
+    • Features extracted: Y items
+    • Trello cards created: Z cards
+    
+    *Top Priority Features:*
+    • *Feature 1:* Brief description
+    • *Feature 2:* Brief description
+    • *Feature 3:* Brief description
+    
+    *Quick Wins:*
+    • Quick win item 1
+    • Quick win item 2
+    
+    _Check the Trello board for full details and start planning!_
+    ```
     
     Analysis summary:
     - Feedback analyzed: {feedback_count} entries
     - Features extracted: From prioritization analysis
     - Prioritized features: {prioritized_features}
   expected_output: >
-    The confirmation message from the Slack tool indicating the message was 
-    sent successfully.
+    Return a JSON object with EXACTLY this structure (use double quotes for all keys and string values):
+    {
+      "message_sent": true or false,
+      "message_preview": "A brief preview of the message that was sent",
+      "error_message": "" (empty string if successful, or error details if failed)
+    }
   agent: team_communicator
   context:
     - create_trello_cards

@@ -118,3 +118,25 @@ class SlackNotificationOutput(BaseModel):
     message_sent: bool = Field(description="Whether the message was sent successfully")
     message_preview: str = Field(description="Preview of the message content")
     error_message: str = Field(default="", description="Error message if sending failed")
+
+
+# ============================================================================
+# Critical Issue Escalation Models (for conditional flow demo)
+# ============================================================================
+
+class CriticalIssueAlert(BaseModel):
+    """Alert for a critical issue that requires immediate attention."""
+    issue_title: str = Field(description="Brief title of the critical issue")
+    severity: str = Field(description="Severity level: critical, urgent, or high")
+    affected_customers: int = Field(description="Estimated number of affected customers")
+    description: str = Field(description="Description of the issue and its impact")
+    recommended_action: str = Field(description="Recommended immediate action")
+    source_feedback_ids: list[int] = Field(description="IDs of feedback entries reporting this issue")
+
+
+class CriticalEscalationOutput(BaseModel):
+    """Output from critical issue escalation."""
+    alerts: list[CriticalIssueAlert] = Field(description="List of critical issues found")
+    escalation_sent: bool = Field(description="Whether escalation was sent")
+    escalation_channel: str = Field(default="slack", description="Channel used for escalation")
+    summary: str = Field(description="Summary of the escalation")

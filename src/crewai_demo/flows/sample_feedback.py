@@ -10,6 +10,14 @@ This simulates real customer feedback that would typically come from:
 """
 
 SAMPLE_FEEDBACK = [
+    # CRITICAL: Security/Data loss issue - should trigger urgent escalation
+    """URGENT: We just lost 2 weeks of project data! Our entire team's work vanished 
+    after the app crashed during a sync. This is a CRITICAL data loss bug affecting 
+    our enterprise account. We have 50+ team members who can't access their tasks. 
+    Our CTO is demanding answers - this is causing significant business disruption 
+    and we're considering legal action if our data isn't recovered. This needs 
+    IMMEDIATE attention from your engineering team.""",
+    
     # Frustrated power user
     """I've been using your project management tool for 6 months now with my team of 15. 
     The lack of dark mode is killing my eyes during late-night work sessions. Also, why 
