@@ -1,0 +1,56 @@
+estimate_effort:
+  description: >
+    Review the extracted features and provide technical effort estimates for each.
+    For each feature, assess:
+    1. T-shirt size (XS, S, M, L, XL)
+    2. Estimated development time range
+    3. Technical complexity factors
+    4. Dependencies on other systems/features
+    5. Potential technical risks or blockers
+    6. Required expertise/skills
+
+    Features to estimate:
+    {extracted_features}
+  expected_output: >
+    A technical assessment for each feature containing:
+    - Feature name
+    - T-shirt size estimate
+    - Time range estimate (e.g., "1-2 weeks")
+    - Complexity factors
+    - Dependencies
+    - Risks
+    - Required skills
+  agent: technical_estimator
+
+prioritize_features:
+  description: >
+    Using the extracted features and technical estimates, create a prioritized 
+    backlog using the RICE framework:
+    - Reach: How many customers will this impact?
+    - Impact: How much will it improve their experience? (3=massive, 2=high, 1=medium, 0.5=low, 0.25=minimal)
+    - Confidence: How confident are we in our estimates? (100%, 80%, 50%)
+    - Effort: How much work is required? (from technical estimates)
+
+    Calculate RICE score = (Reach × Impact × Confidence) / Effort
+
+    For each feature, also provide:
+    1. Priority tier (P0-Critical, P1-High, P2-Medium, P3-Low)
+    2. Recommended quarter for implementation
+    3. Brief justification for the priority
+
+    Features and estimates:
+    {extracted_features}
+  expected_output: >
+    A prioritized feature backlog containing:
+    - Ranked list of features by RICE score
+    - For each feature:
+      - RICE score breakdown
+      - Priority tier (P0/P1/P2/P3)
+      - Recommended timeline
+      - Justification
+    - Executive summary of top 3 priorities
+    - Quick wins section (high impact, low effort)
+  agent: product_manager
+  context:
+    - estimate_effort
+

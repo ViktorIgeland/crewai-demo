@@ -1,0 +1,25 @@
+[project]
+name = "crewai_demo"
+version = "0.1.0"
+description = "crewai-demo using crewAI"
+authors = [{ name = "Your Name", email = "you@example.com" }]
+requires-python = ">=3.10,<3.14"
+dependencies = [
+    "crewai[azure-ai-inference,tools]==1.4.1",
+    "requests>=2.31.0",
+]
+
+[project.scripts]
+# Customer Feedback Flow
+kickoff = "crewai_demo.flows.customer_feedback_flow:kickoff"
+run_crew = "crewai_demo.flows.customer_feedback_flow:kickoff"
+plot = "crewai_demo.flows.customer_feedback_flow:plot"
+feedback_flow = "crewai_demo.flows.customer_feedback_flow:kickoff"
+feedback_flow_plot = "crewai_demo.flows.customer_feedback_flow:plot"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.crewai]
+type = "flow"

@@ -1,0 +1,47 @@
+analyze_sentiment:
+  description: >
+    Analyze the following customer feedback entries and determine:
+    1. Overall sentiment (positive, negative, neutral, mixed)
+    2. Satisfaction score (1-10)
+    3. Key emotions detected (frustration, excitement, confusion, etc.)
+    4. Main pain points mentioned
+    5. Any praise or positive aspects mentioned
+
+    Customer Feedback to analyze:
+    {feedback_text}
+
+    Provide a structured analysis for each piece of feedback.
+  expected_output: >
+    A detailed sentiment analysis report containing:
+    - Individual analysis for each feedback entry with sentiment, score, and emotions
+    - Summary of common pain points across all feedback
+    - Summary of positive aspects mentioned
+    - Overall customer satisfaction assessment
+  agent: sentiment_analyst
+
+extract_features:
+  description: >
+    Based on the sentiment analysis and the original customer feedback, extract 
+    all feature requests and improvement suggestions. For each feature:
+    1. Give it a clear, concise name
+    2. Describe what the customer is asking for
+    3. Explain the underlying user need/problem
+    4. Note how many customers mentioned similar requests
+    5. Assess potential impact (high/medium/low)
+
+    Original feedback:
+    {feedback_text}
+
+    Use the sentiment analysis to understand context and urgency.
+  expected_output: >
+    A structured list of extracted features with:
+    - Feature name
+    - Description (what the customer wants)
+    - User need (why they want it)
+    - Mention count (how many similar requests)
+    - Potential impact assessment
+    - Related pain points from sentiment analysis
+  agent: feature_extractor
+  context:
+    - analyze_sentiment
+

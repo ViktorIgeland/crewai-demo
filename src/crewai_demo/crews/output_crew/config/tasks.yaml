@@ -1,0 +1,85 @@
+create_trello_cards:
+  description: >
+    Create Trello cards for the top prioritized features. You MUST call the 
+    trello_create_card tool MULTIPLE TIMES - once for EACH feature.
+    
+    IMPORTANT: Do NOT stop after creating just one card. You must iterate 
+    through the entire list and create a separate card for each P0, P1, and 
+    top P2 feature.
+    
+    For each feature, use the trello_create_card tool with:
+    
+    1. A clear, actionable title (e.g., "Add dark mode toggle to settings")
+    2. A detailed description using MARKDOWN formatting for readability:
+       ```
+       ## Overview
+       [User story or problem statement]
+       
+       ## Acceptance Criteria
+       - [ ] Criterion 1
+       - [ ] Criterion 2
+       - [ ] Criterion 3
+       
+       ## Technical Notes
+       [Technical considerations and effort estimate details]
+       
+       ## Priority
+       - **Priority:** P0/P1/P2/P3
+       - **RICE Score:** [score]
+       - **Effort:** [effort estimate]
+       ```
+    3. Appropriate list placement:
+       - P0 items → "High Priority" list
+       - P1 items → "To Do" list
+       - P2/P3 items → "Backlog" list
+    4. Labels based on priority:
+       - P0 → red label
+       - P1 → orange label
+       - P2 → yellow label
+       - P3 → green label
+
+    Prioritized features to create cards for:
+    {prioritized_features}
+    
+    PROCESS EACH FEATURE ONE BY ONE. Create cards for ALL P0 and P1 features, 
+    and up to 3 P2 features. Only provide your final answer after ALL cards 
+    have been created.
+  expected_output: >
+    A summary of all Trello cards created, including:
+    - Total count of cards created
+    - List of ALL cards created with their titles and lists
+    - Links to the created cards (if available)
+    - Any cards that could not be created and why
+  agent: task_creator
+
+send_slack_summary:
+  description: >
+    After the Trello cards are created, send ONE summary message to Slack using 
+    the slack_notify tool. 
+    
+    IMPORTANT: Call the slack_notify tool exactly ONCE. After you receive 
+    confirmation that the message was sent, your task is COMPLETE. Do not 
+    attempt to send additional messages.
+    
+    The message should include:
+    1. A header indicating new features were identified
+    2. Count of feedback entries analyzed
+    3. Count of features extracted
+    4. Top 3 priority features with brief descriptions
+    5. Count of Trello cards created
+    6. Any quick wins identified
+    7. Call to action for the team
+    
+    Make the message engaging and easy to scan with emojis and formatting.
+    
+    Analysis summary:
+    - Feedback analyzed: {feedback_count} entries
+    - Features extracted: From prioritization analysis
+    - Prioritized features: {prioritized_features}
+  expected_output: >
+    The confirmation message from the Slack tool indicating the message was 
+    sent successfully.
+  agent: team_communicator
+  context:
+    - create_trello_cards
+
